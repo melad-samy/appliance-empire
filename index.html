@@ -156,6 +156,23 @@ p{margin:0 0 6px}
 .shiphead .ohinfo{flex:1;min-width:0}
 .shipmeta{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;color:var(--muted)}
 
+.guide{border:1px solid #c7d2fe;background:linear-gradient(180deg,#eef2ff,#ffffff)}
+.gstep{display:flex;align-items:center;gap:9px;width:100%;text-align:right;font-family:inherit;background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:9px 10px;margin-top:6px;color:var(--ink)}
+.gstep .gn{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;flex:0 0 auto}
+.gstep .gt{flex:1;font-size:13px}
+.gstep small{color:var(--muted);font-size:10.5px}
+.gstep.done{opacity:.6}
+.gstep.done .gn{background:#dcfce7;color:var(--good)}
+.linestate{font-size:11.5px;border-radius:9px;padding:6px 8px;margin:6px 0 2px;line-height:1.5}
+.linestate.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.linestate.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+.linestate.good{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+.lnk{font-family:inherit;font-size:11.5px;background:none;border:none;padding:0 2px;color:var(--primary);text-decoration:underline;font-weight:700}
+
+.wk{display:inline-flex;align-items:center;gap:6px;margin-right:auto}
+.wk small{color:var(--muted);font-size:11px}
+.mini.plus{background:var(--primary);color:#fff;border-color:var(--primary)}
+
 </style>
 </head>
 <body>
@@ -305,7 +322,7 @@ function flag(id, size) {
 
 /* ================= Appliance Empire — engine ================= */
 const SAVE_KEY = 'appliance-empire-v1';
-const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:32 · c814237b';
+const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:43 · 67df888b';
 const CFG = { dayMs: 60000, startCash: 15000000, workerWage: 120, exportDeposit: 0.28, exportMinDay: 6 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -324,7 +341,7 @@ function newGame() {
     v: 1, seed: Math.floor(Math.random() * 1e9), day: 1, progress: 0, speed: 1,
     cash: CFG.startCash, factories: [], stock: {}, finished: {},
     exports: { offers: [], ships: [], done: [], totalRevenue: 0, totalProfit: 0, made: 0 },
-    history: [], notifs: [], stats: { produced: 0, sold: 0, revenue: 0, exportRevenue: 0 },
+    history: [], notifs: [], stats: { produced: 0, sold: 0, revenue: 0, exportRevenue: 0, finishedMade: 0 },
     settings: { lastTab: 'home', tutorialDone: false }, lastReport: null
   };
 }
@@ -364,6 +381,22 @@ function productCapacity(G, outId) {
   return allLines(G).filter(x => RECIPE[x.l.recipeId].out === outId).reduce((a, x) => a + lineOutput(x.l), 0);
 }
 const stockOf = (G, id) => G.stock[id] || 0;
+// what stops a line today: { missing: itemId, have, need } or null when it can run a full day
+function lineBlocker(G, l) {
+  const rc = RECIPE[l.recipeId];
+  const want = lineOutput(l);
+  let worst = null;
+  for (const inp of rc.inputs) {
+    const have = stockOf(G, inp.id);
+    const need = inp.qty * want;
+    if (have < need) {
+      const days = inp.qty > 0 ? have / inp.qty : Infinity;
+      if (!worst || days < worst.days) worst = { missing: inp.id, have, need, days };
+    }
+  }
+  if (!worst) return null;
+  return { ...worst, stopped: worst.have <= 0 };
+}
 const finishedOf = (G, id) => G.finished[id] || 0;
 const stockValue = G => Object.entries(G.stock).reduce((a, [id, q]) => a + q * (RAW[id] ? RAW[id].price : 0), 0) + Object.entries(G.finished).reduce((a, [id, q]) => a + q * (PROD[id] ? PROD[id].price : 0), 0);
 const netWorth = G => G.cash + stockValue(G);
@@ -452,7 +485,7 @@ function produceDay(G) {
     if (qty <= 0) { idle.push({ line: l, recipe: rc, short: shortOf }); continue; }
     for (const inp of rc.inputs) G.stock[inp.id] = Math.max(0, stockOf(G, inp.id) - inp.qty * qty);
     if (rc.kind === 'comp') G.stock[rc.out] = stockOf(G, rc.out) + qty;
-    else G.finished[rc.out] = finishedOf(G, rc.out) + qty;
+    else { G.finished[rc.out] = finishedOf(G, rc.out) + qty; G.stats.finishedMade = (G.stats.finishedMade || 0) + qty; }
     made[rc.out] = (made[rc.out] || 0) + qty;
     G.stats.produced += qty;
     if (shortOf && limit < want) idle.push({ line: l, recipe: rc, short: shortOf, partial: true });
@@ -756,8 +789,19 @@ function viewHome() {
 function lineCard(f, l) {
   const rc = RECIPE[l.recipeId];
   const out = lineOutput(l);
+  const blk = lineBlocker(G, l);
+  const missName = blk ? (ITEMS[blk.missing] ? ITEMS[blk.missing].name : blk.missing) : '';
+  const isRaw = blk ? !!RAW[blk.missing] : false;
+  const stateLine = blk
+    ? '<div class="linestate bad">' + (blk.stopped ? 'واقف: محتاج ' : 'شغال بنص طاقته: ناقص ') + missName +
+      ' — عندك ' + fmt(blk.have) + ' من ' + fmt(Math.ceil(blk.need)) + ' · ' +
+      '<button class="lnk" data-a="tab" data-v="' + (isRaw ? 'raws' : 'warehouse') + '">' + (isRaw ? 'هات خام' : 'شوف المخزن') + '</button></div>'
+    : (!(l.workers || 0)
+      ? '<div class="linestate warn">الخط شغال بعامل واحد أساسي — زوّد عمال من الـ + تحت يطلع أكتر</div>'
+      : '<div class="linestate good">شغال تمام — الخام مكفي</div>');
   return '<div class="linebox">' +
     '<div class="row-between"><span class="lname">' + art(rc.out, 34) + '<strong>' + rc.name + '</strong></span>' + chip(fmt(Math.round(out)) + ' وحدة/يوم', 'good') + '</div>' +
+    stateLine +
     '<div class="grid2 tight">' +
     stat('المستوى', l.level || 0) + stat('العمال', l.workers || 0) + stat('الجودة', l.quality || 0) + stat('أجر يومي', money(lineWage(l))) +
     '</div>' +
@@ -765,8 +809,28 @@ function lineCard(f, l) {
     '<div class="rowgap">' +
     '<button class="btn sm" data-a="upline" data-v="' + l.id + '">توسيع الخط · مستوى ' + ((l.level || 0) + 1) + ' · ' + fmt(lineCost(l)) + '</button>' +
     '<button class="btn sm" data-a="quality" data-v="' + l.id + '">تحسين الجودة · ' + fmt(qualityCost(l)) + '</button>' +
-    '<span class="stepper"><button data-a="worker" data-v="' + l.id + '" data-d="-1">−</button><button data-a="worker" data-v="' + l.id + '" data-d="1">+</button></span>' +
+    '<span class="wk"><small>عمال ' + (l.workers || 0) + '</small>' +
+    '<button class="mini plus" data-a="worker" data-v="' + l.id + '" data-d="1">+ عامل</button>' +
+    ((l.workers || 0) > 0 ? '<button class="mini" data-a="worker" data-v="' + l.id + '" data-d="-1">−</button>' : '') + '</span>' +
     '</div></div>';
+}
+function guideStrip() {
+  if ((G.stats.finishedMade || 0) > 0) return '';
+  const hasFactory = G.factories.length > 0;
+  const hasRaw = Object.keys(G.stock).some(k => (G.stock[k] || 0) > 0);
+  const compsMade = RECIPES.filter(r => r.kind === 'comp').some(r => (G.stock[r.out] || 0) > 0);
+  const steps = [
+    ['1', 'اشتري مواد خام', 'المواد الخام', 'raws', hasRaw],
+    ['2', 'شغّل خطوط المكونات', 'المصانع', 'factories', compsMade],
+    ['3', 'ركّب خط جهاز نهائي', 'المصانع', 'factories', allLines(G).map(x => x.l).some(l => RECIPE[l.recipeId].kind !== 'comp')],
+    ['4', 'زوّد عمال على الخط', 'المصانع', 'factories', allLines(G).map(x => x.l).some(l => (l.workers || 0) > 0)]
+  ];
+  if (!hasFactory) steps.unshift(['0', 'افتح أول مصنع', 'المصانع', 'factories', false]);
+  return '<section class="card guide"><div class="row-between"><h2 style="margin:0">ابدأ هنا</h2>' + chip('أول جهاز لسه', 'warn') + '</div>' +
+    '<p class="muted small" style="margin:6px 0 8px">الترتيب: خام ← مكوّن ← جهاز. دوس أي خطوة توديك مكانها.</p>' +
+    steps.map(([n, label, where, tab, done]) =>
+      '<button class="gstep ' + (done ? 'done' : '') + '" data-a="tab" data-v="' + tab + '"><span class="gn">' + (done ? '✓' : n) + '</span><span class="gt">' + label + '</span><small>' + where + '</small></button>').join('') +
+    '</section>';
 }
 function viewFactories() {
   const rows = G.factories.map((f, idx) => {
@@ -795,6 +859,7 @@ function viewFactories() {
   const buyable = FACTORY_TYPES.map(t => '<div class="upg"><div><strong>' + t.name + '</strong><small>' + t.note + '</small></div>' +
     '<button class="mini" data-a="buyfact" data-v="' + t.id + '">' + fmt(t.cost) + '</button></div>').join('');
   return [
+    guideStrip(),
     '<section class="card"><h1>المصانع</h1><p class="muted">دوس على أي مصنع يفتحلك خطوطه، ودوس تاني يقفلها. كل خط بياخد مواد خام ويطلع مكوّن أو جهاز.</p></section>',
     G.factories.length ? '<section class="card">' + rows + '</section>' : '',
     '<section class="card"><h2>مصانع للبيع</h2>' + buyable + '</section>'
@@ -936,7 +1001,7 @@ function act(a, ds) {
     case 'addline': { const r = installLine(G, ds.f, v); toast(r.ok ? 'اتركّب خط ' + RECIPE[v].name : r.error, r.ok ? 'good' : 'bad'); render(); break; }
     case 'upline': { const r = upgradeLine(G, v); toast(r.ok ? 'الخط بقى مستوى ' + r.level : r.error, r.ok ? 'good' : 'bad'); render(); break; }
     case 'quality': { const r = improveQuality(G, v); toast(r.ok ? 'الجودة بقت ' + r.quality : r.error, r.ok ? 'good' : 'bad'); render(); break; }
-    case 'worker': { const r = hireWorker(G, v, +ds.d); if (!r.ok) toast(r.error, 'bad'); else render(); break; }
+    case 'worker': { const r = hireWorker(G, v, +ds.d); if (!r.ok) toast(r.error, 'bad'); else { const ln = allLines(G).map(x => x.l).find(l => l.id === v); toast(+ds.d > 0 ? 'اتضاف عامل — الخط بقى ' + fmt(Math.round(lineOutput(ln))) + ' وحدة/يوم وأجر ' + money(lineWage(ln)) + '/يوم' : 'شيلنا عامل', 'good'); render(); } break; }
     case 'rawset': { const q = Math.max(1, Math.floor(+ds.q || 100)); UI.rawQty[v] = q; const inp = document.querySelector('input[data-inp="rawqty"][data-rid="' + v + '"]'); if (inp) inp.value = q; refreshRaw(v); break; }
     case 'buyraw': { const q = UI.rawQty[v] || 1000; const r = buyRaw(G, v, q); toast(r.ok ? 'اشتريت ' + fmt(q) + ' ' + RAW[v].name + ' بـ ' + money(r.cost) : r.error, r.ok ? 'good' : 'bad'); if (r.ok) refreshRaw(v); break; }
     case 'sellall': { const r = sellAllLocal(G); toast(r.ok ? 'بعت ' + fmt(r.units) + ' بـ ' + money(r.revenue) : 'مفيش حاجة تتبيع', r.ok ? 'good' : 'bad'); render(); break; }
@@ -1009,7 +1074,7 @@ async function checkUpdate() {
 render();
 requestAnimationFrame(loop);
 setInterval(checkUpdate, 60000);
-window.APP = { G: () => G, set: g => { G = g; render(); }, render, advanceDay, newGame, CFG, lineOutput, lineCost, qualityCost, productCapacity, productQuality, buyFactory, installLine, upgradeLine, hireWorker, improveQuality, buyRaw, sellAllLocal, makeExportOffer, acceptExport, refuseExport, exportPlan, exportMoney, produceDay, localSales, netWorth, stockValue, save, RECIPES, RAW, PROD, ITEMS, PRODUCTS, FACTORY_TYPES, COUNTRIES, ART, FLAGS, RECIPE };
+window.APP = { G: () => G, set: g => { G = g; render(); }, render, advanceDay, newGame, CFG, lineOutput, lineCost, qualityCost, productCapacity, productQuality, buyFactory, installLine, upgradeLine, hireWorker, improveQuality, buyRaw, sellAllLocal, makeExportOffer, acceptExport, refuseExport, exportPlan, exportMoney, produceDay, localSales, netWorth, stockValue, save, RECIPES, RAW, PROD, ITEMS, PRODUCTS, FACTORY_TYPES, COUNTRIES, ART, FLAGS, RECIPE, lineBlocker };
 
 </script>
 </body>
