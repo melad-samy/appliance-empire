@@ -20,9 +20,11 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand{display:flex;align-items:center;gap:8px}
 .brand strong{display:block;font-size:15px}
-.brand small{display:block;color:var(--muted);font-size:10.5px}
+.brand small{display:block;color:var(--muted);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand>div{min-width:0}
 .logo{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--primary);color:#fff}
-.speeds{display:flex;gap:4px}
+.speeds{display:flex;gap:5px;margin-top:7px}
+.spd{flex:1;text-align:center}
 .spd{font-family:inherit;font-size:12px;padding:6px 8px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--ink)}
 .spd.on{background:var(--primary);color:#fff;border-color:var(--primary)}
 .spd.next{background:var(--good);color:#fff;border-color:var(--good)}
@@ -145,6 +147,14 @@ p{margin:0 0 6px}
 .offerhead{display:inline-flex;align-items:center;gap:8px;min-width:0}
 .ohinfo b{display:block;font-size:15px}
 .ohinfo small{display:block;color:var(--muted);font-size:11px}
+
+.emptyrow{display:flex;align-items:center;gap:10px}
+.emptyrow .art{opacity:.5}
+
+.shiprow{border:1px solid var(--border);background:var(--surface2);border-radius:var(--radius-sm);padding:9px 10px;margin-top:8px}
+.shiphead{display:flex;align-items:center;gap:8px}
+.shiphead .ohinfo{flex:1;min-width:0}
+.shipmeta{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;color:var(--muted)}
 
 </style>
 </head>
@@ -295,11 +305,12 @@ function flag(id, size) {
 
 /* ================= Appliance Empire — engine ================= */
 const SAVE_KEY = 'appliance-empire-v1';
-const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:30 · cf7d9008';
+const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:32 · c814237b';
 const CFG = { dayMs: 60000, startCash: 15000000, workerWage: 120, exportDeposit: 0.28, exportMinDay: 6 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.round(n || 0).toLocaleString('en-US');
+const daysAr = n => { n=Math.round(n||0); if(n<=0) return 'النهاردة'; if(n===1) return 'يوم'; if(n===2) return 'يومين'; if(n<=10) return n+' أيام'; return n+' يوم'; };
 const fmt1 = n => (Math.round((n || 0) * 10) / 10).toLocaleString('en-US');
 const money = n => fmt(n) + ' ج.م';
 const uid = p => p + Math.random().toString(36).slice(2, 9);
@@ -668,14 +679,15 @@ function renderHeader() {
   const rep = G.lastReport;
   el('hdr').innerHTML = [
     '<div class="hrow">',
-    '<div class="brand"><span class="logo">' + svg('factory', 16) + '</span><div><strong>إمبراطورية الأجهزة</strong><small>مصانع أجهزة كهربائية وموبايلات · تصدير</small></div></div>',
+    '<div class="brand"><span class="logo">' + svg('factory', 16) + '</span><div><strong>إمبراطورية الأجهزة</strong><small>مصانع أجهزة كهربائية · تصدير</small></div></div>',
+    '</div>',
     '<div class="speeds">',
     '<button class="spd ' + (G.speed === 0 ? 'on' : '') + '" data-a="speed" data-v="0">إيقاف</button>',
     '<button class="spd ' + (G.speed === 1 ? 'on' : '') + '" data-a="speed" data-v="1">1×</button>',
     '<button class="spd ' + (G.speed === 2 ? 'on' : '') + '" data-a="speed" data-v="2">2×</button>',
     '<button class="spd ' + (G.speed === 4 ? 'on' : '') + '" data-a="speed" data-v="4">4×</button>',
     G.speed === 0 ? '<button class="spd next" data-a="nextday">التالي</button>' : '',
-    '</div></div>',
+    '</div>',
     '<div class="kpis">',
     stat('اليوم', G.day),
     stat('الكاش', money(G.cash)),
@@ -875,7 +887,10 @@ function viewExport() {
     const c = COUNTRY[s.countryId], p = PROD[s.productId];
     const left = Math.max(0, s.arriveDay - G.day);
     const late = s.arriveDay > s.deadlineDay;
-    return '<div class="warnrow"><span class="lname">' + art('truck', 30) + flag(s.countryId, 20) + '<strong>' + c.name + '</strong></span><span>' + fmt(s.needQty || s.qty) + ' ' + p.name + ' · توصل بعد ' + left + ' يوم · الباقي ' + money(s.balance || 0) + ' · ' + (late ? chip('متأخرة', 'bad') : chip('في الميعاد', 'good')) + '</span></div>';
+    return '<div class="shiprow"><div class="shiphead">' + art('truck', 34) + flag(s.countryId, 22) +
+      '<span class="ohinfo"><b>' + c.name + '</b><small>' + fmt(s.needQty || s.qty) + ' ' + p.name + '</small></span>' +
+      (late ? chip('متأخرة', 'bad') : chip('في الميعاد', 'good')) + '</div>' +
+      '<div class="shipmeta"><span>توصل بعد ' + daysAr(left) + '</span><span>الباقي ' + money(s.balance || 0) + '</span></div></div>';
   }).join('');
   const done = X.done.slice(0, 6).map(d => '<div class="warnrow"><span class="lname">' + flag(d.countryId, 22) + '<strong>' + COUNTRY[d.countryId].name + '</strong></span><span>' + fmt(d.needQty || d.qty) + ' ' + PROD[d.productId].name + ' · ' + money(d.cash) + ' · ' + (d.onTime ? chip('في الميعاد', 'good') : chip('متأخرة', 'bad')) + '</span></div>').join('');
   return [
@@ -885,7 +900,7 @@ function viewExport() {
     stat('مقبول وبيتنفّذ', X.ships.filter(s => s.status === 'producing').length) + stat('إجمالي التصدير', money(X.totalRevenue), 'good') + '</div></section>',
     pending ? offers : '<section class="card"><p class="muted">مفيش عروض جديدة دلوقتي — العروض بتوصل كل كام يوم وكل ما خطوطك تنتج أكتر بتكبر.</p></section>',
     producing ? '<section class="card"><h2>مقبول — بيتنفّذ</h2>' + producing + '</section>' : '',
-    '<section class="card"><h2>شحنات في الطريق</h2>' + (sailing || '<p class="muted">مفيش شحنات متحركة.</p>') + '</section>',
+    '<section class="card"><h2>شحنات في الطريق</h2>' + (sailing || '<div class="emptyrow">' + art('truck', 46) + '<p class="muted" style="margin:0">مفيش شحنات متحركة. اقبل طلب من فوق والعربية تطلع بالبضاعة.</p></div>') + '</section>',
     done ? '<section class="card"><h2>آخر الشحنات اللي وصلت</h2>' + done + '</section>' : ''
   ].join('');
 }
