@@ -223,9 +223,9 @@ const RECIPES = [
   { id: 'motorUnit', name: 'موتور مجمع', out: 'motorUnit', kind: 'comp', base: 55, lineCost: 200000, inputs: [{ id: 'motor', qty: 0.6 }, { id: 'copper', qty: 0.4 }, { id: 'alum', qty: 0.2 }, { id: 'steel', qty: 0.2 }] },
   { id: 'pack', name: 'تغليف نهائي', out: 'pack', kind: 'comp', base: 150, lineCost: 90000, inputs: [{ id: 'packaging', qty: 1 }] },
 
-  { id: 'led', name: 'لمبة LED', out: 'led', kind: 'appliance', base: 120, lineCost: 220000, price: 150, demand: 900, inputs: [{ id: 'pcb', qty: 0.2 }, { id: 'casing', qty: 0.2 }, { id: 'pack', qty: 0.2 }] },
-  { id: 'iron', name: 'مكواة بخار', out: 'iron', kind: 'appliance', base: 70, lineCost: 280000, price: 980, demand: 220, inputs: [{ id: 'pcb', qty: 0.3 }, { id: 'casing', qty: 0.5 }, { id: 'pack', qty: 0.2 }] },
-  { id: 'fan', name: 'مروحة', out: 'fan', kind: 'appliance', base: 60, lineCost: 320000, price: 1650, demand: 180, inputs: [{ id: 'motorUnit', qty: 1 }, { id: 'casing', qty: 1 }, { id: 'pcb', qty: 0.2 }, { id: 'pack', qty: 0.3 }] },
+  { id: 'led', name: 'لمبة LED', out: 'led', kind: 'appliance', base: 120, lineCost: 220000, price: 150, demand: 900, inputs: [{ id: 'chip', qty: 0.2 }, { id: 'plastic', qty: 0.2 }, { id: 'glass', qty: 0.1 }, { id: 'packaging', qty: 0.2 }] },
+  { id: 'iron', name: 'مكواة بخار', out: 'iron', kind: 'appliance', base: 70, lineCost: 280000, price: 980, demand: 260, inputs: [{ id: 'plastic', qty: 0.4 }, { id: 'steel', qty: 0.5 }, { id: 'copper', qty: 0.25 }, { id: 'packaging', qty: 0.3 }] },
+  { id: 'fan', name: 'مروحة', out: 'fan', kind: 'appliance', base: 60, lineCost: 320000, price: 1650, demand: 200, inputs: [{ id: 'plastic', qty: 1 }, { id: 'copper', qty: 0.35 }, { id: 'steel', qty: 0.35 }, { id: 'packaging', qty: 0.4 }] },
   { id: 'tv', name: 'تلفزيون 55 بوصة', out: 'tv', kind: 'appliance', base: 35, lineCost: 900000, price: 8400, demand: 90, inputs: [{ id: 'panel', qty: 1 }, { id: 'pcb', qty: 0.5 }, { id: 'casing', qty: 0.6 }, { id: 'pack', qty: 0.4 }] },
   { id: 'phone', name: 'موبايل ذكي', out: 'phone', kind: 'phone', base: 60, lineCost: 1200000, price: 7600, demand: 160, inputs: [{ id: 'panel', qty: 1 }, { id: 'pcb', qty: 1 }, { id: 'battery', qty: 1 }, { id: 'casing', qty: 0.3 }, { id: 'pack', qty: 0.3 }] },
   { id: 'washer', name: 'غسالة أوتوماتيك', out: 'washer', kind: 'appliance', base: 25, lineCost: 1100000, price: 11000, demand: 70, inputs: [{ id: 'motorUnit', qty: 1 }, { id: 'casing', qty: 2 }, { id: 'pcb', qty: 0.5 }, { id: 'pack', qty: 0.5 }] },
@@ -324,8 +324,9 @@ function flag(id, size) {
 
 /* ================= Appliance Empire — engine ================= */
 const SAVE_KEY = 'appliance-empire-v1';
-const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:44 · 9a60a26b';
-const CFG = { dayMs: 60000, startCash: 15000000, workerWage: 120, exportDeposit: 0.28, exportMinDay: 6 };
+const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:50 · 4cdc71c8';
+const SAVE_V = 2;
+const CFG = { dayMs: 60000, startCash: 30000000, workerWage: 120, exportDeposit: 0.28, exportMinDay: 6 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.round(n || 0).toLocaleString('en-US');
@@ -339,13 +340,20 @@ function rngOf(seed) {
 }
 
 function newGame() {
-  return {
-    v: 1, seed: Math.floor(Math.random() * 1e9), day: 1, progress: 0, speed: 1,
+  const g = {
+    v: SAVE_V, seed: Math.floor(Math.random() * 1e9), day: 1, progress: 0, speed: 1,
     cash: CFG.startCash, factories: [], stock: {}, finished: {},
     exports: { offers: [], ships: [], done: [], totalRevenue: 0, totalProfit: 0, made: 0 },
-    history: [], notifs: [], stats: { produced: 0, sold: 0, revenue: 0, exportRevenue: 0, finishedMade: 0 },
+    history: [], notifs: [], stats: { produced: 0, sold: 0, revenue: 0, exportRevenue: 0, finishedMade: 0, bought: 0 },
     settings: { lastTab: 'home', tutorialDone: false }, lastReport: null
   };
+  // a working start: one workshop, a product line that goes straight from raw, and raw in the yard
+  const f = { id: 'f1', name: 'ورشة تجميع 1', type: 'workshop', lines: [] };
+  g.factories.push(f);
+  ['fan', 'iron', 'pack'].forEach((rid, i) => f.lines.push({ id: 'l' + (i + 1), recipeId: rid, level: 0, workers: 0, quality: 0 }));
+  g.stock = { plastic: 5000, copper: 2500, steel: 2500, packaging: 6000, chip: 800, glass: 800 };
+  produceDay(g); // first appliance is already on the line when he opens the game
+  return g;
 }
 function save(G) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function load() {
@@ -353,7 +361,7 @@ function load() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const G = JSON.parse(raw);
-    if (!G || !G.factories) return null;
+    if (!G || !G.factories || G.v !== SAVE_V) return null; // old tuning is gone: start him on the new easy opening
     G.exports = G.exports || { offers: [], ships: [], done: [], totalRevenue: 0, totalProfit: 0, made: 0 };
     G.stock = G.stock || {}; G.finished = G.finished || {};
     G.settings = G.settings || { lastTab: 'home', tutorialDone: false };
@@ -465,6 +473,7 @@ function buyRaw(G, rawId, qty) {
   if (G.cash < cost) return { ok: false, error: 'الكاش مش كفاية — ناقص ' + money(cost - G.cash) + '.' };
   G.cash = Math.round((G.cash - cost) * 100) / 100;
   G.stock[rawId] = (G.stock[rawId] || 0) + qty;
+  G.stats.bought = (G.stats.bought || 0) + qty;
   save(G);
   return { ok: true, cost, qty };
 }
@@ -817,19 +826,18 @@ function lineCard(f, l) {
     '</div></div>';
 }
 function guideStrip() {
-  if ((G.stats.finishedMade || 0) > 0) return '';
-  const hasFactory = G.factories.length > 0;
-  const hasRaw = Object.keys(G.stock).some(k => (G.stock[k] || 0) > 0);
-  const compsMade = RECIPES.filter(r => r.kind === 'comp').some(r => (G.stock[r.out] || 0) > 0);
+  // a growth path, not a gate: it stays until his first export is accepted
+  if (G.exports.done.length > 0 || G.exports.ships.length > 0) return '';
+  const lines = allLines(G).map(x => x.l);
   const steps = [
-    ['1', 'اشتري مواد خام', 'المواد الخام', 'raws', hasRaw],
-    ['2', 'شغّل خطوط المكونات', 'المصانع', 'factories', compsMade],
-    ['3', 'ركّب خط جهاز نهائي', 'المصانع', 'factories', allLines(G).map(x => x.l).some(l => RECIPE[l.recipeId].kind !== 'comp')],
-    ['4', 'زوّد عمال على الخط', 'المصانع', 'factories', allLines(G).map(x => x.l).some(l => (l.workers || 0) > 0)]
+    ['1', 'زوّد عمال على خط', 'المصانع', 'factories', lines.some(l => (l.workers || 0) > 0)],
+    ['2', 'اشتري مواد خام زيادة', 'المواد الخام', 'raws', (G.stats.bought || 0) > 0],
+    ['3', 'ركّب خط جهاز تاني', 'المصانع', 'factories', lines.length > 3],
+    ['4', 'اعمل خط مكوّنات (لوحة/شاشة/هيكل)', 'المصانع', 'factories', lines.some(l => RECIPE[l.recipeId].kind === 'comp' && l.recipeId !== 'pack')],
+    ['5', 'اقبل أول طلب تصدير', 'التصدير', 'export', false]
   ];
-  if (!hasFactory) steps.unshift(['0', 'افتح أول مصنع', 'المصانع', 'factories', false]);
-  return '<section class="card guide"><div class="row-between"><h2 style="margin:0">ابدأ هنا</h2>' + chip('أول جهاز لسه', 'warn') + '</div>' +
-    '<p class="muted small" style="margin:6px 0 8px">الترتيب: خام ← مكوّن ← جهاز. دوس أي خطوة توديك مكانها.</p>' +
+  return '<section class="card guide"><div class="row-between"><h2 style="margin:0">الخطوات الجاية</h2>' + chip('طريق التصدير', 'warn') + '</div>' +
+    '<p class="muted small" style="margin:6px 0 8px">خطوطك شغالة وبتنتج. دي الخطوات اللي بعدها — دوس أي خطوة توديك مكانها.</p>' +
     steps.map(([n, label, where, tab, done]) =>
       '<button class="gstep ' + (done ? 'done' : '') + '" data-a="tab" data-v="' + tab + '"><span class="gn">' + (done ? '✓' : n) + '</span><span class="gt">' + label + '</span><small>' + where + '</small></button>').join('') +
     '</section>';
