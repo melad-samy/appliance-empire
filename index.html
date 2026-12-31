@@ -173,6 +173,8 @@ p{margin:0 0 6px}
 .wk small{color:var(--muted);font-size:11px}
 .mini.plus{background:var(--primary);color:#fff;border-color:var(--primary)}
 
+.feeds{color:#4338ca !important;font-size:10.5px;margin-top:2px}
+
 </style>
 </head>
 <body>
@@ -322,7 +324,7 @@ function flag(id, size) {
 
 /* ================= Appliance Empire — engine ================= */
 const SAVE_KEY = 'appliance-empire-v1';
-const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:43 · 67df888b';
+const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:44 · 9a60a26b';
 const CFG = { dayMs: 60000, startCash: 15000000, workerWage: 120, exportDeposit: 0.28, exportMinDay: 6 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -872,11 +874,15 @@ function rawNote(id, q) {
   const short = cost - G.cash;
   return short > 0 ? 'الكاش مش كفاية — ناقص ' + money(short) : 'التكلفة ' + money(cost);
 }
+function feeds(rawId) {
+  return RECIPES.filter(r => r.inputs.some(i => i.id === rawId)).map(r => r.name).slice(0, 3).join('، ');
+}
 function viewRaws() {
   const rows = RAWS.map(r => {
     const q = UI.rawQty[r.id] || 1000;
     return '<div class="cartrow rawrow">' +
-      '<div class="rawhead"><div class="rawinfo"><span class="rawtitle">' + art(r.id, 34) + '<strong>' + r.name + '</strong></span><small>' + money(r.price) + ' / ' + r.unit + ' · عندك <span data-have="' + r.id + '">' + fmt(stockOf(G, r.id)) + '</span></small></div>' +
+      '<div class="rawhead"><div class="rawinfo"><span class="rawtitle">' + art(r.id, 34) + '<strong>' + r.name + '</strong></span><small>' + money(r.price) + ' / ' + r.unit + ' · عندك <span data-have="' + r.id + '">' + fmt(stockOf(G, r.id)) + '</span></small>' +
+      (feeds(r.id) ? '<small class="feeds">بيدخل في: ' + feeds(r.id) + '</small>' : '') + '</div>' +
       '<div class="qbuy"><input type="text" inputmode="numeric" autocomplete="off" data-inp="rawqty" data-rid="' + r.id + '" value="' + q + '">' +
       '<button class="btn sm" data-a="buyraw" data-v="' + r.id + '" data-buy="' + r.id + '">اشترِ · ' + fmt(RAW[r.id].price * q) + '</button></div></div>' +
       '<div class="rawfoot"><div class="qquick">' + [100, 1000, 10000, 100000].map(n => '<button class="qbtn" data-a="rawset" data-v="' + r.id + '" data-q="' + n + '">' + n + '</button>').join('') + '</div>' +
