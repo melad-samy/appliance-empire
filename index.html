@@ -295,7 +295,7 @@ function flag(id, size) {
 
 /* ================= Appliance Empire — engine ================= */
 const SAVE_KEY = 'appliance-empire-v1';
-const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:29 · 35c07a8f';
+const BUILD = 'appliance-empire v1.0 · rebuild · 31 Dec 21:30 · cf7d9008';
 const CFG = { dayMs: 60000, startCash: 15000000, workerWage: 120, exportDeposit: 0.28, exportMinDay: 6 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -994,7 +994,7 @@ async function checkUpdate() {
 render();
 requestAnimationFrame(loop);
 setInterval(checkUpdate, 60000);
-window.APP = { G: () => G, set: g => { G = g; render(); }, render, advanceDay, newGame, CFG, lineOutput, lineCost, qualityCost, productCapacity, productQuality, buyFactory, installLine, upgradeLine, hireWorker, improveQuality, buyRaw, sellAllLocal, makeExportOffer, acceptExport, refuseExport, exportPlan, exportMoney, produceDay, localSales, netWorth, stockValue, save, RECIPES, RAW, PROD, ITEMS, PRODUCTS, FACTORY_TYPES, COUNTRIES };
+window.APP = { G: () => G, set: g => { G = g; render(); }, render, advanceDay, newGame, CFG, lineOutput, lineCost, qualityCost, productCapacity, productQuality, buyFactory, installLine, upgradeLine, hireWorker, improveQuality, buyRaw, sellAllLocal, makeExportOffer, acceptExport, refuseExport, exportPlan, exportMoney, produceDay, localSales, netWorth, stockValue, save, RECIPES, RAW, PROD, ITEMS, PRODUCTS, FACTORY_TYPES, COUNTRIES, ART, FLAGS, RECIPE };
 
 </script>
 </body>
